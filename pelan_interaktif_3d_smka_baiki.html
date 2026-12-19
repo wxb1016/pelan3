@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pelan Interaktif 3D SMK Tengku Abdullah</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf2f7;color:#182438;font:14px Arial,sans-serif}
+header{background:white;padding:15px 20px;border-bottom:1px solid #d9e2ec}h1{font-size:20px;margin:0 0 5px}header p{margin:0;color:#617187}
+main{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:12px;padding:12px;max-width:1600px;margin:auto}
+#stage{height:calc(100vh - 105px);min-height:500px;background:linear-gradient(#dcebf5,#f8fbfd);border-radius:12px;overflow:hidden;position:relative;box-shadow:0 3px 14px #19334b12}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+aside{background:white;border-radius:12px;padding:15px;box-shadow:0 3px 14px #19334b12;overflow:auto}
+h2{font-size:16px;margin:0 0 12px}.buttons{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+button{padding:10px 5px;border:1px solid #ccd8e5;border-radius:7px;background:#f7f9fc;color:#193653;font-weight:bold;cursor:pointer}
+button:hover,button.active{background:#dceeff;border-color:#287bc3;color:#125d9d}
+.actions{display:flex;gap:7px;margin-top:10px}.actions button{flex:1}
+#info{border-top:1px solid #e1e7ee;margin-top:14px;padding-top:12px;min-height:100px;line-height:1.5}
+.small{font-size:11px;color:#64748b;line-height:1.5;margin-top:15px}
+.tip{position:absolute;left:12px;bottom:12px;background:#ffffffdf;padding:8px 10px;border:1px solid #d9e2ec;border-radius:8px;font-size:11px;color:#40536b}
+@media(max-width:850px){main{grid-template-columns:1fr}#stage{height:60vh;min-height:400px}aside{order:-1}.buttons{grid-template-columns:repeat(7,1fr)}}
+</style></head><body>
+<header><h1>PELAN INTERAKTIF 3D · SMK TENGKU ABDULLAH</h1><p>Orbit 360° · zum · pilih blok untuk menuju lokasi</p></header>
+<main><section id="stage"><canvas id="c"></canvas><div class="tip">Seret untuk orbit 360° · roda tetikus untuk zum · klik bangunan atau label blok</div></section>
+<aside><h2>Pilih lokasi blok</h2><div class="buttons" id="buttons"></div>
+<div class="actions"><button id="home">Pandangan asal</button><button id="top">Pandangan atas</button></div>
+<div id="info"><b>Selamat datang</b><br>Pilih mana-mana blok untuk melihat lokasinya pada model 3D.</div>
+<div class="small"><b>Nota:</b> Model ini ialah rekonstruksi visual anggaran daripada pelan perspektif PDF halaman 2. Ia bukan model ukur; dimensi dan bentuk terperinci perlu disahkan dengan fail SketchUp/AutoCAD atau ukuran tapak.</div></aside></main>
+<script>
+(()=>{
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d'),stage=document.getElementById('stage');
+const data=[
+{id:'A',x:-5,z:12,w:11,d:4,h:2.2},{id:'B',x:-2,z:6,w:9,d:3.8,h:2.2},{id:'C',x:2,z:1,w:9,d:3.8,h:2.2},{id:'D',x:5,z:-5,w:8,d:4,h:2.2},
+{id:'G',x:-18,z:8,w:10,d:4,h:2.2},{id:'H',x:-13,z:-7,w:8,d:3.7,h:2.2},{id:'K',x:-13,z:-12,w:8,d:3.7,h:2.2},{id:'I',x:-13,z:-17,w:8,d:3.7,h:2.2},
+{id:'E',x:-8,z:-20,w:7,d:3.6,h:2.2},{id:'F',x:-3,z:-20,w:7,d:3.6,h:2.2},{id:'M',x:2,z:-20,w:7,d:3.6,h:2.2},{id:'J',x:6,z:-10,w:7,d:3.8,h:2.2},
+{id:'N',x:12,z:-15,w:8,d:6,h:3.5},{id:'L2',x:12,z:-2,w:8,d:4,h:2.2},{id:'L1',x:18,z:7,w:5,d:15,h:2.4}
+];
+let yaw=-.72,pitch=.62,zoom=1,focus={x:0,z:0},selected=null,drag=null,hover=null;
+const project=(x,y,z)=>{
+ const dx=x-focus.x,dz=z-focus.z,cy=Math.cos(yaw),sy=Math.sin(yaw);
+ const X=dx*cy-dz*sy,Z=dx*sy+dz*cy;
+ const cp=Math.cos(pitch),sp=Math.sin(pitch);
+ const Y=y*cp-Z*sp, depth=y*sp+Z*cp;
+ const scale=Math.min(canvas.width,canvas.height)*.020*zoom;
+ return {x:canvas.width*.51+X*scale,y:canvas.height*.56-Y*scale,depth};
+};
+function poly(pts,fill,stroke='#28323a',lw=1){ctx.beginPath();pts.forEach((p,i)=>{const q=project(...p);if(i===0)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y)});ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}
+function line3(a,b,color='#26352b',lw=1){const p=project(...a),q=project(...b);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.strokeStyle=color;ctx.lineWidth=lw;ctx.stroke()}
+function cuboid(b){
+ const {x,z,w,d,h}=b, x1=x-w/2,x2=x+w/2,z1=z-d/2,z2=z+d/2;
+ // walls
+ poly([[x1,0,z1],[x2,0,z1],[x2,h,z1],[x1,h,z1]],'#e9d9a7');
+ poly([[x2,0,z1],[x2,0,z2],[x2,h,z2],[x2,h,z1]],'#c5a96f');
+ poly([[x1,h,z1],[x2,h,z1],[x2,h,z2],[x1,h,z2]],'#f05b60','#442d2d',1.2);
+ // roof ridge-like highlight
+ line3([x1,h+.08,z1],[x2,h+.08,z1],'#ffe7b4',2);
+ // front window strips
+ for(let xx=x1+.55;xx<x2-.3;xx+=1.25) poly([[xx,.55,z1-.025],[xx+.62,.55,z1-.025],[xx+.62,1.35,z1-.025],[xx,1.35,z1-.025]],'#4b5960','#26323a',.6);
+ const p=project(x,h+2.25,z);
+ return {x:p.x,y:p.y};
+}
+function label(id,p,active){
+ const w=42,h=42,x=p.x-w/2,y=p.y-h/2;
+ ctx.fillStyle='#ffe600';ctx.fillRect(x,y,w,10);ctx.fillStyle='#111';ctx.font='bold 8px Arial';ctx.textAlign='center';ctx.fillText('BLOK',p.x,y+8);
+ ctx.fillStyle='#347fca';ctx.fillRect(x,y+10,w,h-10);ctx.strokeStyle=active?'#ff7a00':'#172d43';ctx.lineWidth=active?3:1.5;ctx.strokeRect(x,y,w,h);
+ ctx.fillStyle='#fff000';ctx.font='bold 24px Arial';ctx.fillText(id,p.x,y+37);
+ return {x:x,y:y,w,h};
+}
+let labelBoxes={};
+function draw(){
+ const r=stage.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
+ const W=Math.round(r.width*dpr),H=Math.round(r.height*dpr);
+ if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
+ ctx.clearRect(0,0,W,H);
+ // site platform
+ poly([[-27,0,-19],[27,0,-19],[27,0,19],[-27,0,19]],'#d9e8d1','#334b3d',2);
+ // boundary and dark circulation / paved yards
+ poly([[-26,.02,-18],[26,.02,-18],[26,.02,18],[-26,.02,18]],'rgba(0,0,0,0)',' #46564a',2);
+ poly([[-24,.04,9],[17,.04,9],[17,.04,12],[-24,.04,12]],'#262a2c','#262a2c');
+ poly([[-8,.05,-18],[-5,.05,-18],[-5,.05,13],[-8,.05,13]],'#25282b','#25282b');
+ // football field to the right/back
+ poly([[7,.08,-18],[27,.08,-18],[27,.08,-3],[7,.08,-3]],'#48c92e','#2c5730',1.5);
+ line3([7,.1,-18],[27,.1,-18],'#14351b',2);line3([27,.1,-18],[27,.1,-3],'#14351b',2);line3([27,.1,-3],[7,.1,-3],'#14351b',2);line3([7,.1,-3],[7,.1,-18],'#14351b',2);
+ line3([17,.12,-18],[17,.12,-3],'#14351b',1.5);
+ // pitch boxes
+ for(const xx of [8.5,23.5]){line3([xx,.13,-14],[xx+2,.13,-14],'#14351b',1.5);line3([xx+2,.13,-14],[xx+2,.13,-7],'#14351b',1.5);line3([xx+2,.13,-7],[xx,.13,-7],'#14351b',1.5)}
+ // buildings sort by depth for painter
+ const order=data.map(b=>({b,depth:project(b.x,0,b.z).depth})).sort((a,b)=>b.depth-a.depth);
+ labelBoxes={};
+ for(const item of order){const b=item.b,p=cuboid(b);labelBoxes[b.id]=label(b.id,p,selected===b.id)}
+ // walkway/canteen-like ancillary features
+ poly([[10,.2,14],[18,.2,14],[18,.2,16],[10,.2,16]],'#a75bd5','#49305e',1);
+ poly([[20,.2,14],[23,.2,14],[23,.2,17],[20,.2,17]],'#cbd0d3','#555',1);
+}
+function resize(){draw()}new ResizeObserver(resize).observe(stage);
+function focusBlock(id){const b=data.find(x=>x.id===id);if(!b)return;selected=id;focus={x:b.x,z:b.z};document.querySelectorAll('#buttons button').forEach(q=>q.classList.toggle('active',q.textContent===id));document.getElementById('info').innerHTML='<b>Blok '+id+'</b><br>Pandangan difokuskan ke lokasi Blok '+id+'. Klik Pandangan asal untuk melihat keseluruhan kawasan.';draw()}
+data.forEach(b=>{const el=document.createElement('button');el.textContent=b.id;el.onclick=()=>focusBlock(b.id);document.getElementById('buttons').appendChild(el)});
+document.getElementById('home').onclick=()=>{selected=null;focus={x:0,z:0};yaw=-.72;pitch=.62;zoom=1;document.querySelectorAll('#buttons button').forEach(q=>q.classList.remove('active'));document.getElementById('info').innerHTML='<b>Pandangan keseluruhan</b><br>Semua blok dan padang dipaparkan.';draw()};
+document.getElementById('top').onclick=()=>{pitch=1.48;yaw=-.72;draw()};
+canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>2)drag.moved=true;yaw+=dx*.008;pitch=Math.max(.12,Math.min(1.52,pitch+dy*.006));drag.x=e.clientX;drag.y=e.clientY;draw()});
+canvas.addEventListener('pointerup',e=>{if(drag&&!drag.moved){const rect=canvas.getBoundingClientRect(),mx=(e.clientX-rect.left)*canvas.width/rect.width,my=(e.clientY-rect.top)*canvas.height/rect.height;for(const [id,b] of Object.entries(labelBoxes)){if(mx>=b.x&&mx<=b.x+b.w&&my>=b.y&&my<=b.y+b.h){focusBlock(id);break}}}drag=null});
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.55,Math.min(2.4,zoom*(e.deltaY>0?.92:1.08)));draw()},{passive:false});
+draw();
+})();
+</script></body></html>
